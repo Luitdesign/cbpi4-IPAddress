@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 
 SIOCGIFADDR = 0x8915  # Linux ioctl: get the IPv4 address of an interface
 NO_IP = "no IP"
+UI_PUSH_SECONDS = 2   # how often the current value is sent to the dashboard
+RETRY_NO_IP = 5       # re-check this often while no address is found
 
 
 def ip_of_interface(interface):
@@ -101,18 +103,28 @@ class IPAddressSensor(CBPiSensor):
 
     async def run(self):
         last = None
+        next_read = 0.0
+        loop = asyncio.get_event_loop()
         while self.running is True:
             try:
-                self.value = await asyncio.get_event_loop().run_in_executor(None, self.read_ip)
-                # Update the UI every cycle; MQTT only when the address changes.
-                self.push_update(self.value, mqtt=(self.value != last))
-                if self.value != last:
-                    logger.info("IPAddressSensor %s: %s", self.id, self.value)
-                last = self.value
+                now = loop.time()
+                if now >= next_read:
+                    self.value = await loop.run_in_executor(None, self.read_ip)
+                    if self.value != last:
+                        logger.info("IPAddressSensor %s: %s", self.id, self.value)
+                        self.push_update(self.value)  # UI + MQTT on change
+                        last = self.value
+                    # No address yet (network still starting): try again soon.
+                    found = not self.value.endswith(NO_IP)
+                    next_read = now + (self.interval if found else RETRY_NO_IP)
+                # CraftBeerPi (<= 4.7) does not resend the last value to a
+                # browser that (re)connects, so push to the UI often. This is
+                # cheap: the IP is only re-read every Interval seconds.
+                self.push_update(self.value, False)
             except Exception as e:
                 logger.error("IPAddressSensor %s failed: %s", self.id, e)
             # No log_data(): the sensor logs are for numbers, not text.
-            await asyncio.sleep(self.interval)
+            await asyncio.sleep(UI_PUSH_SECONDS)
 
     def get_state(self):
         return dict(value=self.value)

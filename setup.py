@@ -7,7 +7,7 @@ with open(path.join(this_directory, 'README.md'), encoding='utf-8') as f:
     long_description = f.read()
 
 setup(name='cbpi4-IPAddress',
-      version='0.1.0',
+      version='0.1.1',
       description='CraftBeerPi4 Plugin that shows the IP address of the Pi on the dashboard',
       author='Thomas Luit',
       author_email='',

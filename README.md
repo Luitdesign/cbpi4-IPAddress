@@ -34,4 +34,5 @@ Then restart CraftBeerPi: `sudo systemctl restart craftbeerpi`
 If no address is found the sensor shows `no IP`.
 
 ## Changelog
+- 08.12.26: (0.1.1) Address shows right after a CraftBeerPi restart or page reload (was `---` for up to 30 s); retries every 5 s while the network is still starting
 - 07.12.26: (0.1.0) Initial version
